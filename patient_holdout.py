@@ -18,6 +18,9 @@ FEATURES = ["age", "bp", "cholesterol"]
 def split_rows(csv_path, seed=42):
     frame = pd.read_csv(csv_path, dtype={"patient_id": "string"})
     required = ["patient_id", "image_path", "label", *FEATURES]
+    missing = sorted(set(required) - set(frame.columns))
+    if missing:
+        raise ValueError("Missing CSV columns: " + ", ".join(missing))
     if frame[required].isna().any().any():
         raise ValueError("A required input field is missing.")
     frame = frame[required].copy()
@@ -87,11 +90,28 @@ def run(csv_path, epochs=2, seed=42):
     model.fit(x_train, y_train)
     x_test, y_test = combined(DataLoader(Scans(holdout), batch_size=8), encoder)
     predicted = model.predict(x_test)
+    tabular_model = XGBClassifier(**model.get_params())
+    tabular_model.fit(x_train[:, :len(FEATURES)], y_train)
+    tabular_predictions = tabular_model.predict(x_test[:, :len(FEATURES)])
+    majority = int(np.argmax(np.bincount(y_train, minlength=2)))
+    comparisons = {
+        "training_majority": np.full_like(y_test, majority),
+        "tabular_only": tabular_predictions,
+        "image_and_tabular": predicted,
+    }
     return {
         "seed": seed, "train_patients": int(train.patient_id.nunique()),
         "holdout_patients": int(holdout.patient_id.nunique()), "train_rows": len(train),
         "holdout_rows": len(holdout), "correct_holdout_rows": int((predicted == y_test).sum()),
         "row_accuracy": float((predicted == y_test).mean()),
+        "holdout_predictions": {
+            name: {"correct": int((values == y_test).sum()),
+                   "true_positive": int(((values == 1) & (y_test == 1)).sum()),
+                   "false_positive": int(((values == 1) & (y_test == 0)).sum()),
+                   "true_negative": int(((values == 0) & (y_test == 0)).sum()),
+                   "false_negative": int(((values == 0) & (y_test == 1)).sum())}
+            for name, values in comparisons.items()
+        },
     }
 
 

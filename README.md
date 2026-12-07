@@ -6,6 +6,8 @@ The corrected [CPU training script](patient_holdout.py) allocates patients to tr
 
 ## Reproduce the split checks
 
+Does the image add anything beyond the three tabular measurements? The script now scores three alternatives on the same held-out patients. One always predicts the most frequent training label. A second fits XGBoost on the tabular fields alone. The third adds the image embedding. The output gives the confusion counts for each, so a higher accuracy can be traced back to the rows that changed class. The synthetic test exercises that comparison. A clinical performance estimate still requires labeled scans from real patients.
+
 ```bash
 python -m pip install numpy pandas pillow scikit-learn torch xgboost
 python -m unittest -v test_patient_holdout

@@ -50,6 +50,11 @@ class HoldoutTests(unittest.TestCase):
         result = run(self.csv, epochs=1)
         self.assertEqual(result["holdout_rows"], 8)
         self.assertEqual(result["row_accuracy"], result["correct_holdout_rows"] / 8)
+        self.assertEqual(set(result["holdout_predictions"]), {"training_majority", "tabular_only", "image_and_tabular"})
+        for counts in result["holdout_predictions"].values():
+            self.assertEqual(counts["true_negative"] + counts["true_positive"], counts["correct"])
+            self.assertEqual(counts["correct"] + counts["false_positive"] + counts["false_negative"], 8)
+        self.assertEqual(result["correct_holdout_rows"], result["holdout_predictions"]["image_and_tabular"]["correct"])
 
 
 if __name__ == "__main__":
